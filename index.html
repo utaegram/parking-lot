@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주차 빈자리</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 도로 안내표지처럼 짧고 분명하게
+   IDEA: 주차장 입구의 "P 빈자리 숫자" 전광판
+   PICTURE: 지도 위 숫자 핀 + 큰 숫자 카드
+   COLOUR and TYPE: 표지판 파랑, 흰 바탕, 상태색(여유·보통·혼잡) / IBM Plex Sans KR
+   LAYOUT: 상단 바 → 지도 → 필터 → 목록(폰은 세로로 쌓음) */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fa,#0d1320);--card:light-dark(#fff,#161f33);--ink:light-dark(#121a2b,#e8edf7);
+--mute:light-dark(#5b667c,#9aa6bd);--line:light-dark(#dde3ee,#26324d);--blue:#1f4fb8;
+--ok:#12925a;--mid:#e09a00;--bad:#d93a2b;--none:#8a94a8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:12px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto}
+.logo b{display:grid;place-items:center;width:36px;height:36px;border:3px solid #fff;border-radius:8px;font-size:22px}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+header select,header button{border-color:transparent}
+button{cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+#map{height:clamp(260px,46vh,520px);background:var(--line)}
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(4vw,14px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{border-radius:999px;padding:0 16px}
+.chip[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.meta{color:var(--mute);font-size:14px;margin-left:auto}
+.notice{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px;background:light-dark(#fff4d6,#3a2f10);border:1px solid light-dark(#f1d27a,#6b5518)}
+.notice.err{background:light-dark(#fde7e4,#3b1714);border-color:light-dark(#f2b3ab,#6e2a23)}
+.notice button{margin-top:8px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.lot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.lot h3{margin:0;font-size:17px;line-height:1.3}
+.lot .addr{color:var(--mute);font-size:14px;grid-column:1/2}
+.num{grid-row:1/3;grid-column:2;text-align:right;font-weight:700;font-size:30px;line-height:1;white-space:nowrap}
+.num small{display:block;font-size:13px;font-weight:600;margin-top:4px}
+.meter{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%}
+.row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:14px;color:var(--mute)}
+.row a,.star{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;background:none}
+.star{margin-left:0;font-size:18px;padding:0 10px}
+.star[aria-pressed=true]{color:#e09a00}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+.pin{background:none;border:0}
+.pin span{display:grid;place-items:center;min-width:34px;height:28px;padding:0 6px;border-radius:8px;color:#fff;font:700 14px "IBM Plex Sans KR",sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);white-space:nowrap}
+.me{width:18px;height:18px;border-radius:50%;background:#1f4fb8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(31,79,184,.25)}
+@media(max-width:600px){.logo{font-size:18px}.meta{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:no-preference){.meter i{transition:width .5s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>P</b>주차 빈자리</div>
+  <select id="region" aria-label="지역 선택"></select>
+  <button id="refresh" type="button">새로고침</button>
+</header>
+<div id="map" role="region" aria-label="주차장 지도"></div>
+<main class="wrap">
+  <div id="notice"></div>
+  <div class="bar" id="radius" role="group" aria-label="검색 반경"></div>
+  <div class="bar">
+    <button class="chip" id="liveOnly" type="button" aria-pressed="false">실시간 정보 있는 곳만</button>
+    <button class="chip" id="favOnly" type="button" aria-pressed="false">★ 즐겨찾기만</button>
+    <span class="meta" id="meta">불러오는 중…</span>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+  // 지역 프리셋: 시도코드 + 시군구코드(행정표준코드)
+  const REGIONS = [
+    { id: 'cheonan', name: '천안시', sido: '44', sigungu: '44131,44133', center: [36.8151, 127.1139] },
+    { id: 'asan', name: '아산시', sido: '44', sigungu: '44200', center: [36.7898, 127.0018] },
+    { id: 'sejong', name: '세종시', sido: '36', sigungu: '36110', center: [36.4801, 127.2890] },
+    { id: 'daejeon', name: '대전 서구', sido: '30', sigungu: '30170', center: [36.3554, 127.3838] }
+  ];
+  const RADII = [[500, '500m'], [1000, '1km'], [3000, '3km'], [0, '전체']];
+
+  // 예시 데이터(실제 주차장 아님) — 서버 없이 화면을 미리 볼 때만 사용
+  const DEMO = [
+    ['(예시) 터미널 앞 공영주차장', '천안시 동남구 예시로 1', 36.8195, 127.1565, 120, 34],
+    ['(예시) 시청 노외주차장', '천안시 서북구 예시로 2', 36.8160, 127.1125, 210, 5],
+    ['(예시) 중앙시장 공영주차장', '천안시 동남구 예시로 3', 36.8085, 127.1490, 85, 0],
+    ['(예시) 역 서부 공영주차장', '천안시 동남구 예시로 4', 36.8098, 127.1440, 150, 61],
+    ['(예시) 불당 공영주차장', '천안시 서북구 예시로 5', 36.8140, 127.1050, 96, 18],
+    ['(예시) 쌍용 노상주차장', '천안시 서북구 예시로 6', 36.7980, 127.1250, 40, null],
+    ['(예시) 신방 공영주차장', '천안시 동남구 예시로 7', 36.7905, 127.1320, 70, 9]
+  ].map((d, i) => ({ id: 'demo' + i, name: d[0], addr: d[1], lat: d[2], lon: d[3], total: d[4], free: d[5] }));
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('pk_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('pk_' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  const params = new URLSearchParams(location.search);
+  const API = (params.get('api') || '').replace(/\/$/, '');
+  const state = {
+    region: store.get('region', 'cheonan'),
+    radius: store.get('radius', 1000),
+    liveOnly: store.get('liveOnly', false),
+    favOnly: false,
+    favs: new Set(store.get('favs', [])),
+    lots: [], me: null, demo: params.has('demo') || location.protocol === 'file:', updated: null
+  };
+
+  // 지도
+  let map = null, layer = null, meMarker = null;
+  if (window.L) {
+    map = L.map('map', { zoomControl: true }).setView(REGIONS[0].center, 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  } else {
+    $('map').style.display = 'none';
+  }
+
+  function region() { return REGIONS.find((r) => r.id === state.region) || REGIONS[0]; }
+  function dist(a, b) {
+    const R = 6371000, t = Math.PI / 180;
+    const dLat = (b[0] - a[0]) * t, dLon = (b[1] - a[1]) * t;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(1) + 'km'; }
+  function status(l) {
+    if (l.free == null) return { t: '정보없음', c: 'var(--none)', hex: '#8a94a8' };
+    if (l.free <= 0) return { t: '만차', c: 'var(--bad)', hex: '#d93a2b' };
+    const r = l.total ? l.free / l.total : 1;
+    if (r >= 0.3) return { t: '여유', c: 'var(--ok)', hex: '#12925a' };
+    if (r >= 0.1) return { t: '보통', c: 'var(--mid)', hex: '#e09a00' };
+    return { t: '혼잡', c: 'var(--bad)', hex: '#d93a2b' };
+  }
+  function notice(html, err) { $('notice').innerHTML = html ? '<div class="notice' + (err ? ' err' : '') + '">' + html + '</div>' : ''; }
+
+  // 컨트롤 그리기
+  $('region').innerHTML = REGIONS.map((r) => '<option value="' + r.id + '">' + esc(r.name) + '</option>').join('');
+  $('region').value = state.region;
+  function drawRadius() {
+    $('radius').innerHTML = RADII.map((r) => '<button type="button" class="chip" data-r="' + r[0] + '" aria-pressed="' + (state.radius === r[0]) + '">' + r[1] + '</button>').join('');
+  }
+  function drawToggles() {
+    $('liveOnly').setAttribute('aria-pressed', state.liveOnly);
+    $('favOnly').setAttribute('aria-pressed', state.favOnly);
+  }
+
+  // 목록·지도 그리기
+  function render() {
+    const center = state.me || region().center;
+    let rows = state.lots.map((l) => Object.assign({}, l, { d: dist(center, [l.lat, l.lon]) }));
+    if (state.radius) rows = rows.filter((l) => l.d <= state.radius);
+    if (state.liveOnly) rows = rows.filter((l) => l.free != null);
+    if (state.favOnly) rows = rows.filter((l) => state.favs.has(l.id));
+    rows.sort((a, b) => a.d - b.d);
+
+    const live = rows.filter((l) => l.free != null).length;
+    const time = state.updated ? new Date(state.updated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '-';
+    $('meta').textContent = rows.length + '곳 · 실시간 ' + live + '곳 · ' + time + ' 기준' + (state.me ? '' : ' · 지역 중심 기준');
+
+    $('list').innerHTML = rows.length ? rows.slice(0, 80).map((l) => {
+      const s = status(l);
+      const pct = l.free != null && l.total ? Math.max(0, Math.min(100, (1 - l.free / l.total) * 100)) : 0;
+      const fav = state.favs.has(l.id);
+      const nav = 'https://map.kakao.com/link/to/' + encodeURIComponent(l.name) + ',' + l.lat + ',' + l.lon;
+      return '<article class="lot">' +
+        '<h3>' + esc(l.name) + '</h3>' +
+        '<div class="num" style="color:' + s.c + '">' + (l.free == null ? '–' : esc(l.free)) + '<small>' + s.t + (l.total ? ' / ' + esc(l.total) + '면' : '') + '</small></div>' +
+        '<div class="addr">' + esc(l.addr || '') + '</div>' +
+        '<div class="meter" aria-hidden="true"><i style="width:' + pct + '%;background:' + s.c + '"></i></div>' +
+        '<div class="row"><button type="button" class="star" data-fav="' + esc(l.id) + '" aria-pressed="' + fav + '" aria-label="즐겨찾기">' + (fav ? '★' : '☆') + '</button>' +
+        '<span>' + fmtDist(l.d) + '</span><a href="' + esc(nav) + '" target="_blank" rel="noopener">길찾기</a></div>' +
+        '</article>';
+    }).join('') : '<p class="empty">조건에 맞는 주차장이 없어요. 반경을 넓혀 보세요.</p>';
+
+    if (map) {
+      layer.clearLayers();
+      rows.slice(0, 200).forEach((l) => {
+        const s = status(l);
+        const icon = L.divIcon({ className: 'pin', iconSize: null, html: '<span style="background:' + s.hex + '">' + (l.free == null ? 'P' : esc(l.free)) + '</span>' });
+        L.marker([l.lat, l.lon], { icon }).bindPopup('<b>' + esc(l.name) + '</b><br>' + s.t + (l.free != null ? ' · 빈자리 ' + esc(l.free) : '') + (l.total ? ' / ' + esc(l.total) + '면' : '')).addTo(layer);
+      });
+    }
+  }
+
+  // 데이터 불러오기
+  async function load() {
+    const r = region();
+    if (state.demo) {
+      state.lots = DEMO.map((l) => Object.assign({}, l, { free: l.free == null ? null : Math.max(0, l.free + Math.round(Math.random() * 6 - 3)) }));
+      state.updated = Date.now();
+      notice('지금은 <b>예시 데이터</b>로 화면만 보여주고 있어요. 실제 주차장 정보가 아닙니다.');
+      render();
+      return;
+    }
+    $('meta').textContent = '불러오는 중…';
+    try {
+      const q = '/api/lots?sido=' + encodeURIComponent(r.sido) + '&sigungu=' + encodeURIComponent(r.sigungu);
+      const res = await fetch(API + q, { cache: 'no-store' });
+      const j = await res.json();
+      if (!res.ok || j.error) throw new Error(j.error || ('HTTP ' + res.status));
+      state.lots = j.lots || [];
+      state.updated = j.updated || Date.now();
+      notice(j.warnings && j.warnings.length ? esc(j.warnings.join(' / ')) : '');
+      render();
+    } catch (e) {
+      notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" id="goDemo">예시 데이터로 화면 보기</button>', true);
+      $('meta').textContent = '불러오기 실패';
+    }
+  }
+
+  function locate() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((p) => {
+      state.me = [p.coords.latitude, p.coords.longitude];
+      if (map) {
+        if (meMarker) meMarker.remove();
+        meMarker = L.marker(state.me, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }) }).addTo(map);
+        map.setView(state.me, 15);
+      }
+      render();
+    }, () => { if (map) map.setView(region().center, 14); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  }
+
+  // 이벤트
+  $('region').addEventListener('change', (e) => {
+    state.region = e.target.value; store.set('region', state.region);
+    if (map && !state.me) map.setView(region().center, 14);
+    load();
+  });
+  $('refresh').addEventListener('click', () => { locate(); load(); });
+  $('radius').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    state.radius = Number(b.dataset.r); store.set('radius', state.radius); drawRadius(); render();
+  });
+  $('liveOnly').addEventListener('click', () => { state.liveOnly = !state.liveOnly; store.set('liveOnly', state.liveOnly); drawToggles(); render(); });
+  $('favOnly').addEventListener('click', () => { state.favOnly = !state.favOnly; drawToggles(); render(); });
+  $('list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fav]'); if (!b) return;
+    const id = b.dataset.fav;
+    if (state.favs.has(id)) state.favs.delete(id); else state.favs.add(id);
+    store.set('favs', Array.from(state.favs)); render();
+  });
+  $('notice').addEventListener('click', (e) => { if (e.target.id === 'goDemo') { state.demo = true; load(); } });
+
+  // 화면이 보일 때 60초마다 자동 갱신
+  setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);
+
+  drawRadius(); drawToggles(); locate(); load();
+}
+</script>
+</body>
+</html>
