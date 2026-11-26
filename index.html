@@ -111,7 +111,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb
     liveOnly: store.get('liveOnly', false),
     favOnly: false,
     favs: new Set(store.get('favs', [])),
-    lots: [], me: null, demo: params.has('demo') || location.protocol === 'file:', updated: null
+    lots: [], me: null, rtCount: null, demo: params.has('demo') || location.protocol === 'file:', updated: null
   };
 
   // 지도
@@ -166,7 +166,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb
 
     const live = rows.filter((l) => l.free != null).length;
     const time = state.updated ? new Date(state.updated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '-';
-    $('meta').textContent = rows.length + '곳 · 실시간 ' + live + '곳 · ' + time + ' 기준' + (state.me ? '' : ' · 지역 중심 기준');
+    $('meta').textContent = rows.length + '곳 · 실시간 ' + live + '곳 · ' + time + ' 기준' + (state.me ? '' : ' · 지역 중심 기준') + (state.rtCount != null ? ' · 지역 실시간 연계 ' + state.rtCount + '곳' : '');
 
     $('list').innerHTML = rows.length ? rows.slice(0, 80).map((l) => {
       const s = status(l);
@@ -185,8 +185,14 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb
 
     if (map) {
       layer.clearLayers();
-      rows.slice(0, 200).forEach((l) => {
+      rows.slice(0, 400).forEach((l) => {
         const s = status(l);
+        if (l.free == null) {
+          // 실시간 정보 없는 곳은 작은 회색 점으로 (지도가 덮이지 않게)
+          L.circleMarker([l.lat, l.lon], { radius: 5, color: '#fff', weight: 1, fillColor: '#8a94a8', fillOpacity: 0.9 })
+            .bindPopup('<b>' + esc(l.name) + '</b><br>실시간 정보 없음' + (l.total ? ' · ' + esc(l.total) + '면' : '')).addTo(layer);
+          return;
+        }
         const icon = L.divIcon({ className: 'pin', iconSize: null, html: '<span style="background:' + s.hex + '">' + (l.free == null ? 'P' : esc(l.free)) + '</span>' });
         L.marker([l.lat, l.lon], { icon }).bindPopup('<b>' + esc(l.name) + '</b><br>' + s.t + (l.free != null ? ' · 빈자리 ' + esc(l.free) : '') + (l.total ? ' / ' + esc(l.total) + '면' : '')).addTo(layer);
       });
@@ -207,15 +213,28 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffb
     try {
       const q = '/api/lots?sido=' + encodeURIComponent(r.sido) + '&sigungu=' + encodeURIComponent(r.sigungu);
       const res = await fetch(API + q, { cache: 'no-store' });
-      const j = await res.json();
+      const text = await res.text();
+      let j;
+      try { j = JSON.parse(text); } catch (e) {
+        // Cloudflare 오류 페이지(HTML) 등: 제목과 상태코드만 보여줌
+        const m = text.match(/<title>([^<]*)<\/title>/i);
+        throw new Error('서버 응답 오류 ' + res.status + (m ? ' (' + m[1].trim() + ')' : ''));
+      }
       if (!res.ok || j.error) throw new Error(j.error || ('HTTP ' + res.status));
       state.lots = j.lots || [];
       state.updated = j.updated || Date.now();
+      state.rtCount = j.realtimeCount;
       notice(j.warnings && j.warnings.length ? esc(j.warnings.join(' / ')) : '');
       render();
     } catch (e) {
-      notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" id="goDemo">예시 데이터로 화면 보기</button>', true);
-      $('meta').textContent = '불러오기 실패';
+      if (state.lots.length) {
+        // 이전에 받은 정보는 그대로 두고 알림만
+        notice('최신 정보 갱신에 실패해 이전 정보를 보여주고 있어요: ' + esc(e.message));
+        render();
+      } else {
+        notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" id="goDemo">예시 데이터로 화면 보기</button>', true);
+        $('meta').textContent = '불러오기 실패';
+      }
     }
   }
 
