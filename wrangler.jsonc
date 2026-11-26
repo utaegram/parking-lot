@@ -1,0 +1,7 @@
+{
+  // Cloudflare Workers 배포 설정
+  // name 은 Cloudflare 대시보드의 Worker 이름과 같아야 합니다.
+  "name": "parking-lot",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01"
+}
