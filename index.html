@@ -53,7 +53,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 .mk .pill:after{content:"";position:absolute;inset:-5px;border-radius:999px}
 .mk .pill b{font-weight:700}
 .mk .pill i{font-style:normal;font-weight:700;font-size:11.5px;color:var(--c,#8a94a8);font-variant-numeric:tabular-nums}
-.mk.sel .pill{border-color:var(--sel);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 32%,transparent),0 3px 8px rgba(0,0,0,.3)}
+.mk.sel .pill{border-color:var(--sel);transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px)) scale(1.1);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 32%,transparent),0 3px 8px rgba(0,0,0,.3)}
 .mk.sel .dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 45%,transparent),0 1px 3px rgba(0,0,0,.45)}
 #map.mini .mk .pill{font-size:10px;padding:0 6px 1px;gap:3px}
 #map.mini .mk .pill i{font-size:10px}
@@ -269,6 +269,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
       const mq = matchMedia('(prefers-color-scheme: dark)');
       if (mq.addEventListener) mq.addEventListener('change', applyTiles); else mq.addListener(applyTiles);
     }
+    if (window.MutationObserver) new MutationObserver(applyTiles).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     fitAll(false);
     syncMap();
   }
