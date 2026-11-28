@@ -252,7 +252,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
         b.setAttribute('aria-label', '전국 공항 지도 보기');
         L.DomEvent.disableClickPropagation(b);
         L.DomEvent.disableScrollPropagation(b);
-        b.addEventListener('click', () => selectAirport('전체'));
+        b.addEventListener('click', () => { fitAll(true); });
         return b;
       }
     });
