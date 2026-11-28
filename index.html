@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>공항 주차 빈자리</title>
+<title>공항주차</title>
+<meta name="theme-color" content="#1f4fb8">
+<meta name="apple-mobile-web-app-title" content="공항주차">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
@@ -24,7 +29,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--blue);color:#fff;padding:12px max(4vw,14px);display:flex;gap:10px;align-items:center}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto}
-.logo b{display:grid;place-items:center;width:36px;height:36px;border:3px solid #fff;border-radius:8px;font-size:22px}
+.logo img{display:block;width:36px;height:36px;border-radius:8px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.22)}
 button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer;font-weight:600}
 header button{border-color:transparent}
 button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
@@ -87,7 +92,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 </head>
 <body>
 <header>
-  <div class="logo"><b>P</b>공항 주차 빈자리</div>
+  <div class="logo"><img src="/icon-192.png" width="36" height="36" alt=""><span>공항주차</span></div>
   <button id="refresh" type="button">새로고침</button>
 </header>
 <main class="wrap">
@@ -350,6 +355,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 
   initMap();
   load();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
 </script>
 </body>

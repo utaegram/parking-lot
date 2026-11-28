@@ -1,19 +1,103 @@
-// 공항 주차 빈자리 — Cloudflare Worker (중계 서버 + 앱 화면)
+// 공항주차 — Cloudflare Worker (중계 서버 + 앱 화면 + PWA 리소스)
 // 데이터: 한국공항공사_전국공항 실시간 주차정보 (공공데이터포털)
 // 환경변수 KOTSA_KEY(또는 DATA_KEY)에 공공데이터포털 인증키를 Secret으로 넣으세요.
 //   GET /              → 앱 화면
+//   GET /manifest.json → PWA 매니페스트
+//   GET /sw.js         → PWA 서비스 워커
+//   GET /icon-192.png  → 앱 아이콘 192px
+//   GET /icon-512.png  → 앱 아이콘 512px
 //   GET /api/airports  → 전국 공항 주차장 실시간 현황(정리된 형태)
 //   GET /api/raw       → 공항공사 원본 응답(확인용)
 
 const ENDPOINT = 'https://apis.data.go.kr/B551178/parking-realtime-status/info';
 const HTML = __HTML__;
+const ICON_B64 = { 192: '__ICON_192__', 512: '__ICON_512__' };
+
+const MANIFEST = JSON.stringify({
+  name: '공항주차',
+  short_name: '공항주차',
+  description: '전국 공항 주차장 실시간 빈자리',
+  lang: 'ko',
+  start_url: '/',
+  scope: '/',
+  display: 'standalone',
+  background_color: '#f4f6fa',
+  theme_color: '#1f4fb8',
+  icons: [
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+  ]
+});
+
+// 서비스 워커: /api/ 는 캐시하지 않고 네트워크 직통, 정적 리소스는 network-first(네트워크 실패 시 캐시)
+const SW = `const CACHE = 'airport-parking-v1';
+const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
+  e.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok && url.origin === self.location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
+  );
+});
+`;
+
+const iconCache = {};
+function iconBytes(size) {
+  if (!iconCache[size]) {
+    const bin = atob(ICON_B64[size]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    iconCache[size] = bytes;
+  }
+  return iconCache[size];
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }));
-    if (url.pathname === '/' || url.pathname === '/index.html') {
-      return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      }
+      if (url.pathname === '/manifest.json') {
+        return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8' } });
+      }
+      if (url.pathname === '/sw.js') {
+        return new Response(SW, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
+      }
+      if (url.pathname === '/icon-192.png' || url.pathname === '/icon-512.png') {
+        const size = url.pathname === '/icon-192.png' ? 192 : 512;
+        return new Response(iconBytes(size), {
+          headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' }
+        });
+      }
     }
     try {
       const key = env.DATA_KEY || env.KOTSA_KEY;

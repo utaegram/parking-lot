@@ -1,15 +1,16 @@
-# 공항 주차 빈자리
+# 공항주차
 
-청주·김포·김해·제주 등 한국공항공사 공항의 주차장별 실시간 빈자리를 보여주는 휴대폰용 웹앱입니다.
+청주·김포·김해·제주 등 한국공항공사 공항의 주차장별 실시간 빈자리를 보여주는 휴대폰용 웹앱(PWA)입니다.
 데이터는 공공데이터포털의 **한국공항공사_전국공항 실시간 주차정보_GW**를 씁니다(원본 60초마다 갱신).
 
 ## 파일
 
 | 파일 | 설명 |
 | --- | --- |
-| `worker.js` | Cloudflare Worker 배포용 파일. 앱 화면 + API 중계 서버가 한 파일에 들어 있음 |
+| `worker.js` | Cloudflare Worker 배포용 파일. 앱 화면 + PWA 리소스 + API 중계 서버가 한 파일에 들어 있음 |
 | `index.html` | 앱 화면 원본. 컴퓨터에서 바로 열면 예시 데이터로 미리보기 |
-| `worker-src.js` | 중계 서버 원본 (`__HTML__` 자리에 index.html이 들어가 worker.js가 됨) |
+| `worker-src.js` | 중계 서버 원본 (`__HTML__`·`__ICON_192__`·`__ICON_512__` 자리가 채워져 worker.js가 됨) |
+| `icons/icon-192.png`, `icons/icon-512.png` | 앱 아이콘(PWA·홈 화면 추가) |
 | `wrangler.jsonc` | Cloudflare 배포 설정 |
 
 ## 설정
@@ -21,6 +22,9 @@
 ## 주소
 
 - `/` 앱 화면
+- `/manifest.json` PWA 매니페스트 (이름 `공항주차`, standalone)
+- `/sw.js` PWA 서비스 워커 (`/api/`는 캐시하지 않고, 화면은 network-first)
+- `/icon-192.png`, `/icon-512.png` 앱 아이콘
 - `/api/airports` 공항 주차장 실시간 현황(정리된 형태, 30초 캐시)
 - `/api/raw` 공항공사 원본 응답(확인용)
 
