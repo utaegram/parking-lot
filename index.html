@@ -60,7 +60,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 #map.mini .mk .dot{width:6px;height:6px}
 #map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92) saturate(.65)}
 /* 공항 탭·요약·카드 */
-.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none;-ms-overflow-style:none}
+.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;border-radius:999px}
 .tabs button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 14px;scroll-margin-top:10px}
@@ -229,7 +230,11 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
       else if (META[a]) map.flyTo([META[a].lat, META[a].lng], Math.max(10, map.getZoom()), { duration: 0.55 });
     }
     if (o.scroll && window.matchMedia('(max-width:759px)').matches) {
-      setTimeout(() => { const s = $('sum'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+      setTimeout(() => {
+        const s = $('sum'); if (!s) return;
+        // 현황 영역이 화면 밖으로 밀렸을 때만 부드럽게 끌어올림
+        if (s.getBoundingClientRect().top > window.innerHeight - 120) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
     }
   }
   function initMap() {
