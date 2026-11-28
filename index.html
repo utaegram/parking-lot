@@ -36,6 +36,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 .mapfail{margin:0;padding:44px 18px;text-align:center;color:var(--mute);font-size:15px}
 /* Leaflet 다크 모드 보정 */
 .leaflet-container{font-family:inherit;background:light-dark(#e8eef7,#0b111f)}
+.leaflet-tile{background:#e8eef7}
 .leaflet-bar{border:1px solid var(--line)!important;box-shadow:0 2px 6px rgba(0,0,0,.2)!important}
 .leaflet-bar a{background:var(--card);color:var(--ink);border-bottom-color:var(--line)}
 .leaflet-bar a:hover,.leaflet-bar a:focus{background:light-dark(#eef2f9,#1d2942);color:var(--ink)}
@@ -43,18 +44,21 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 .leaflet-control-attribution a{color:inherit}
 .nation-btn{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;line-height:32px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .nation-btn:hover{background:light-dark(#eef2f9,#1d2942)}
-/* 공항 마커 (알약 + 점) */
+/* 공항 마커: 위치 점 + 알약 라벨(점에서 연결선으로 연결) */
 .ap-icon{background:none;border:0}
-.mk{position:absolute;left:0;top:0;transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px));display:flex;flex-direction:column;align-items:center;pointer-events:none}
-.mk .pill{pointer-events:auto;display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px 2px;border:2px solid var(--c,#8a94a8);border-radius:999px;background:light-dark(rgba(255,255,255,.96),rgba(22,31,51,.96));color:var(--ink);font-size:11.5px;font-weight:700;line-height:1.35;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.22)}
+.mk{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.mk .dot{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--c,#8a94a8);transform:translate(-50%,-50%);box-shadow:0 0 0 2px light-dark(#fff,#161f33),0 1px 3px rgba(0,0,0,.45);pointer-events:auto}
+.mk .lead{position:absolute;left:0;top:0;width:2px;height:var(--lead,0px);background:var(--c,#8a94a8);border-radius:2px;opacity:.8;transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(var(--rot,0deg))}
+.mk .pill{position:absolute;left:0;top:0;display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px 2px;border:2px solid var(--c,#8a94a8);border-radius:999px;background:light-dark(rgba(255,255,255,.96),rgba(22,31,51,.96));color:var(--ink);font-size:11.5px;font-weight:700;line-height:1.35;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.22);pointer-events:auto;transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px))}
+.mk .pill:after{content:"";position:absolute;inset:-5px;border-radius:999px}
 .mk .pill b{font-weight:700}
 .mk .pill i{font-style:normal;font-weight:700;font-size:11.5px;color:var(--c,#8a94a8);font-variant-numeric:tabular-nums}
-.mk .dot{width:8px;height:8px;border-radius:50%;background:var(--c,#8a94a8);box-shadow:0 0 0 2px light-dark(#fff,#161f33),0 1px 3px rgba(0,0,0,.4);margin-top:1px}
-.mk.sel .pill{border-color:var(--sel);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 32%,transparent),0 3px 8px rgba(0,0,0,.3);transform:scale(1.08)}
-.mk.sel .dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 45%,transparent)}
-#map.mini .mk .pill{font-size:10px;padding:0 6px 1px;gap:4px}
+.mk.sel .pill{border-color:var(--sel);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 32%,transparent),0 3px 8px rgba(0,0,0,.3)}
+.mk.sel .dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 45%,transparent),0 1px 3px rgba(0,0,0,.45)}
+#map.mini .mk .pill{font-size:10px;padding:0 6px 1px;gap:3px}
 #map.mini .mk .pill i{font-size:10px}
 #map.mini .mk .dot{width:6px;height:6px}
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92) saturate(.65)}
 /* 공항 탭·요약·카드 */
 .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
 .tabs button{flex:none;border-radius:999px}
@@ -99,14 +103,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   const META = {
     '김포국제공항': { lat: 37.5587, lng: 126.7945, short: '김포', dx: 0, dy: 0 },
     '청주국제공항': { lat: 36.7167, lng: 127.4992, short: '청주', dx: 0, dy: 0 },
-    '김해국제공항': { lat: 35.1795, lng: 128.9382, short: '김해', dx: 8, dy: 0 },
+    '김해국제공항': { lat: 35.1795, lng: 128.9382, short: '김해', dx: 20, dy: -4 },
     '제주국제공항': { lat: 33.5113, lng: 126.4930, short: '제주', dx: 0, dy: 0 },
-    '대구국제공항': { lat: 35.8941, lng: 128.6589, short: '대구', dx: 0, dy: 0 },
-    '광주공항': { lat: 35.1264, lng: 126.8089, short: '광주', dx: 16, dy: -16 },
-    '무안국제공항': { lat: 34.9914, lng: 126.3828, short: '무안', dx: -14, dy: 0 },
-    '여수공항': { lat: 34.8423, lng: 127.6169, short: '여수', dx: -14, dy: 0 },
-    '울산공항': { lat: 35.5935, lng: 129.3518, short: '울산', dx: 14, dy: -14 },
-    '사천공항': { lat: 35.0886, lng: 128.0703, short: '사천', dx: 14, dy: 0 },
+    '대구국제공항': { lat: 35.8941, lng: 128.6589, short: '대구', dx: -18, dy: -14 },
+    '광주공항': { lat: 35.1264, lng: 126.8089, short: '광주', dx: 2, dy: -20 },
+    '무안국제공항': { lat: 34.9914, lng: 126.3828, short: '무안', dx: -12, dy: 0 },
+    '여수공항': { lat: 34.8423, lng: 127.6169, short: '여수', dx: -16, dy: 14 },
+    '울산공항': { lat: 35.5935, lng: 129.3518, short: '울산', dx: 26, dy: -20 },
+    '사천공항': { lat: 35.0886, lng: 128.0703, short: '사천', dx: 8, dy: 0 },
     '군산공항': { lat: 35.9038, lng: 126.6158, short: '군산', dx: 0, dy: 0 },
     '원주공항': { lat: 37.4381, lng: 127.9604, short: '원주', dx: 0, dy: 0 },
     '양양국제공항': { lat: 38.0613, lng: 128.6691, short: '양양', dx: 0, dy: 0 }
@@ -177,20 +181,20 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   }
 
   /* ---------- 지도 ---------- */
-  const TILE = {
-    light: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-  };
-  let map = null, tiles = null, tileUrl = '', markers = {};
+  const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  let map = null, tiles = null, markers = {};
 
   function markerIcon(a) {
     const s = apAgg(a), m = META[a];
     const num = s.free == null ? '–' : esc(s.free.toLocaleString('ko-KR'));
+    const dx = m.dx || 0, dy = m.dy || 0;
+    const lead = Math.round(Math.hypot(dx, dy) * 10) / 10;
+    const rot = Math.round(Math.atan2(dx, -dy) * 1800 / Math.PI) / 10;
     return L.divIcon({
       className: 'ap-icon',
       iconSize: [0, 0], iconAnchor: [0, 0],
-      html: '<div class="mk' + (a === state.airport ? ' sel' : '') + '" style="--c:' + s.c + ';--dx:' + (m.dx || 0) + 'px;--dy:' + (m.dy || 0) + 'px">' +
-        '<span class="pill"><b>' + esc(m.short) + '</b><i>' + num + '</i></span><span class="dot"></span></div>'
+      html: '<div class="mk' + (a === state.airport ? ' sel' : '') + '" style="--c:' + s.c + ';--dx:' + dx + 'px;--dy:' + dy + 'px;--lead:' + lead + 'px;--rot:' + rot + 'deg">' +
+        '<i class="lead"></i><span class="pill"><b>' + esc(m.short) + '</b><i>' + num + '</i></span><span class="dot"></span></div>'
     });
   }
   function syncMap() {
@@ -202,14 +206,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   }
   function applyTiles() {
     if (!map) return;
-    const url = isDark() ? TILE.dark : TILE.light;
-    if (tiles && url === tileUrl) return;
-    if (tiles) map.removeLayer(tiles);
-    tiles = L.tileLayer(url, {
-      subdomains: 'abcd', maxZoom: 19, detectRetina: true,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+    $('map').classList.toggle('dark', isDark());
+    if (tiles) return;
+    tiles = L.tileLayer(TILE, {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     }).addTo(map);
-    tileUrl = url;
   }
   function fitAll(animate) {
     if (!map) return;
