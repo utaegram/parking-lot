@@ -4,103 +4,164 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>공항주차</title>
-<meta name="theme-color" content="#1f4fb8">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141820" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="공항주차">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 /* VOICE: 공항 안내판처럼 짧고 분명하게
-   IDEA: 공항 주차장 입구의 "잔여 ○○면" 전광판 + 전국 공항 지도
-   PICTURE: 지도 위 공항 알약 마커, 주차장마다 큰 숫자 전광판 카드
-   COLOUR and TYPE: 표지판 파랑, 상태색(여유·보통·혼잡·만차) / IBM Plex Sans KR
-   LAYOUT: 상단 바 → 전국 지도 → 공항 탭 → 요약 → 주차장 카드 목록 */
+   IDEA: 지도 앱처럼 화면을 꽉 쓰는 실시간 주차 현황 — 선과 숫자로만 정리
+   PICTURE: 왼쪽 목록 · 오른쪽 꽉 찬 지도, 얇은 상태 바, 각진 핀 라벨
+   COLOUR and TYPE: 흰 바탕 · 1px 회색 선 · 상태색(여유/보통/혼잡/만차) / IBM Plex Sans KR
+   LAYOUT: 52px 머리글 → 밑줄 탭 → (데스크톱) 목록+지도 2단 / (모바일) 지도 아래 목록 */
 :root{color-scheme:light dark;
---bg:light-dark(#f4f6fa,#0d1320);--card:light-dark(#fff,#161f33);--ink:light-dark(#121a2b,#e8edf7);
---mute:light-dark(#5b667c,#9aa6bd);--line:light-dark(#dde3ee,#26324d);--blue:#1f4fb8;
---sel:light-dark(#1f4fb8,#6ea8ff);
---ok:#12925a;--mid:#e09a00;--bad:#d93a2b;--none:#8a94a8}
+--bg:light-dark(#f7f8fa,#0f1319);
+--panel:light-dark(#ffffff,#141820);
+--ink:light-dark(#111827,#e5e7eb);
+--mute:light-dark(#6b7280,#9ca3af);
+--line:light-dark(#e5e7eb,#262c38);
+--track:light-dark(#eceef2,#232a37);
+--hover:light-dark(#f3f5f8,#1b212c);
+--mapbg:light-dark(#e8eef7,#0b111f);
+--ok:#059669;--mid:#d97706;--bad:#dc2626;--none:light-dark(#8b93a1,#7b8494);
+--inv:light-dark(#111827,#f3f4f6);--oninv:light-dark(#ffffff,#111827)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
-header{background:var(--blue);color:#fff;padding:12px max(4vw,14px);display:flex;gap:10px;align-items:center}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto}
-.logo img{display:block;width:36px;height:36px;border-radius:8px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.22)}
-button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer;font-weight:600}
-header button{border-color:transparent}
-button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
-.wrap{max-width:1100px;margin:0 auto;padding:14px max(4vw,14px) 40px}
-/* 지도 박스 */
-.mapbox{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:light-dark(#e8eef7,#0b111f);margin:0 0 14px}
-#map{height:310px;width:100%;background:light-dark(#e8eef7,#0b111f)}
-@media(min-width:760px){#map{height:380px}}
-.mapfail{margin:0;padding:44px 18px;text-align:center;color:var(--mute);font-size:15px}
-/* Leaflet 다크 모드 보정 */
-.leaflet-container{font-family:inherit;background:light-dark(#e8eef7,#0b111f)}
-.leaflet-tile{background:#e8eef7}
-.leaflet-bar{border:1px solid var(--line)!important;box-shadow:0 2px 6px rgba(0,0,0,.2)!important}
-.leaflet-bar a{background:var(--card);color:var(--ink);border-bottom-color:var(--line)}
-.leaflet-bar a:hover,.leaflet-bar a:focus{background:light-dark(#eef2f9,#1d2942);color:var(--ink)}
-.leaflet-control-attribution{font-size:10px;background:light-dark(rgba(255,255,255,.78),rgba(13,19,32,.78))!important;color:var(--mute)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:hidden}
+svg{display:block}
+/* ─ 머리글 ─ */
+.topbar{height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px 0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.015em;line-height:1}
+.brand img{width:26px;height:26px;border-radius:6px;flex:none}
+.top-act{display:flex;align-items:center;gap:4px}
+.stamp{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.iconbtn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--mute);border-radius:8px;cursor:pointer;padding:0}
+.iconbtn:hover{color:var(--ink);background:var(--hover)}
+.iconbtn.loading svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ─ 밑줄 탭 ─ */
+.tabbar{position:relative;height:46px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tabbar::before,.tabbar::after{content:"";position:absolute;top:0;bottom:0;width:26px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:2}
+.tabbar::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),var(--panel))}
+.tabbar::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),var(--panel))}
+.tabbar.less::before,.tabbar.more::after{opacity:1}
+.tabs{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;padding:0 6px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;height:100%;margin:0 0 -1px;padding:0 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font:inherit;font-size:14.5px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-pressed=true]{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+/* ─ 본문 ─ */
+.main{display:flex;flex-direction:column}
+.mapwrap{position:relative;height:250px;width:100%;background:var(--mapbg);border-bottom:1px solid var(--line)}
+#map{width:100%;height:100%;background:var(--mapbg)}
+.mapfail{margin:0;padding:40px 18px;text-align:center;color:var(--mute);font-size:14px}
+.panel{background:var(--panel);display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.summary{padding:13px 16px 12px;border-bottom:1px solid var(--line);flex:none}
+.sum-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.summary h1{margin:0;font-size:16.5px;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.sum-free{font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum-meta{margin:3px 0 0;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.panel-body{flex:1 1 auto;min-height:0}
+/* ─ 알림 ─ */
+.notice{margin:12px 16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--hover);color:var(--ink);font-size:13.5px;line-height:1.55}
+.notice.err{border-color:light-dark(#f0c4bf,#5e2b25)}
+.notice b{font-weight:700}
+.linkbtn{margin-top:8px;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.linkbtn:hover{background:var(--hover)}
+/* ─ 공항별 묶음 머리 ─ */
+.group-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;padding:11px 16px 9px;background:var(--bg);border-bottom:1px solid var(--line);border-top:1px solid var(--line);font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--ink)}
+.group:first-child .group-h{border-top:0}
+.group-h span{font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+/* ─ 주차장 행 ─ */
+.lots{list-style:none;margin:0;padding:0}
+.lot{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.lot:last-child{border-bottom:0}
+.lot-main{flex:1 1 auto;min-width:0}
+.lot-name{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.35;overflow-wrap:anywhere}
+.lot-sub{margin-top:2px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{height:3px;margin-top:8px;border-radius:2px;background:var(--track);overflow:hidden;max-width:240px}
+.bar i{display:block;height:100%;border-radius:2px}
+.bar.off{visibility:hidden}
+.lot-val{flex:none;text-align:right;min-width:56px}
+.num{font-size:22px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.state{margin-top:1px;font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.pin{flex:none;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;margin-right:-8px;border-radius:8px;color:var(--mute);text-decoration:none}
+.pin:hover{color:var(--ink);background:var(--hover)}
+.pin:active{background:var(--track)}
+button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2px;border-radius:5px}
+.empty{margin:0;padding:34px 16px;text-align:center;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .45s ease}}
+/* ─ 지도(Leaflet) ─ */
+.leaflet-container{font-family:inherit;background:var(--mapbg);font-size:12px}
+.leaflet-tile{background:var(--mapbg)}
+.leaflet-bar{border:1px solid var(--line)!important;border-radius:6px!important;box-shadow:none!important;overflow:hidden}
+.leaflet-bar a{background:var(--panel);color:var(--ink);border-bottom-color:var(--line);width:30px;height:30px;line-height:28px}
+.leaflet-bar a:hover,.leaflet-bar a:focus{background:var(--hover);color:var(--ink)}
+.leaflet-control-attribution{font-size:10px;background:light-dark(rgba(255,255,255,.82),rgba(20,24,32,.82))!important;color:var(--mute)}
 .leaflet-control-attribution a{color:inherit}
-.nation-btn{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;line-height:32px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
-.nation-btn:hover{background:light-dark(#eef2f9,#1d2942)}
-/* 공항 마커: 위치 점 + 알약 라벨(점에서 연결선으로 연결) */
+.nation-btn{min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:30px;cursor:pointer}
+.nation-btn:hover{background:var(--hover)}
+/* 공항 마커: 위치 점 + 각진 핀 라벨 */
 .ap-icon{background:none;border:0}
 .mk{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
-.mk .dot{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--c,#8a94a8);transform:translate(-50%,-50%);box-shadow:0 0 0 2px light-dark(#fff,#161f33),0 1px 3px rgba(0,0,0,.45);pointer-events:auto}
-.mk .lead{position:absolute;left:0;top:0;width:2px;height:var(--lead,0px);background:var(--c,#8a94a8);border-radius:2px;opacity:.8;transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(var(--rot,0deg))}
-.mk .pill{position:absolute;left:0;top:0;display:inline-flex;align-items:baseline;gap:5px;padding:1px 8px 2px;border:2px solid var(--c,#8a94a8);border-radius:999px;background:light-dark(rgba(255,255,255,.96),rgba(22,31,51,.96));color:var(--ink);font-size:11.5px;font-weight:700;line-height:1.35;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.22);pointer-events:auto;transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px))}
-.mk .pill:after{content:"";position:absolute;inset:-5px;border-radius:999px}
+.mk .dot{position:absolute;left:0;top:0;width:7px;height:7px;border-radius:50%;background:var(--c,var(--none));transform:translate(-50%,-50%);box-shadow:0 0 0 1.5px light-dark(#fff,#141820);pointer-events:auto}
+.mk .lead{position:absolute;left:0;top:0;width:1px;height:var(--lead,0px);background:var(--c,var(--none));opacity:.55;transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(var(--rot,0deg))}
+.mk .pill{position:absolute;left:0;top:0;display:inline-flex;align-items:baseline;gap:4px;padding:1px 5px 2px;border:1px solid var(--c,var(--none));border-radius:6px;background:light-dark(rgba(255,255,255,.97),rgba(20,24,32,.96));color:var(--ink);font-size:11px;font-weight:600;line-height:1.35;white-space:nowrap;pointer-events:auto;transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px))}
+.mk .pill:after{content:"";position:absolute;inset:-6px}
 .mk .pill b{font-weight:700}
-.mk .pill i{font-style:normal;font-weight:700;font-size:11.5px;color:var(--c,#8a94a8);font-variant-numeric:tabular-nums}
-.mk.sel .pill{border-color:var(--sel);transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px)) scale(1.1);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 32%,transparent),0 3px 8px rgba(0,0,0,.3)}
-.mk.sel .dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 45%,transparent),0 1px 3px rgba(0,0,0,.45)}
-#map.mini .mk .pill{font-size:10px;padding:0 6px 1px;gap:3px}
+.mk .pill i{font-style:normal;font-size:11px;font-weight:700;color:var(--c,var(--none));font-variant-numeric:tabular-nums}
+.mk.sel{z-index:2}
+.mk.sel .pill{background:var(--inv);border-color:var(--inv);color:var(--oninv);transform:translate(-50%,-100%) translate(var(--dx,0px),var(--dy,0px)) scale(1.06)}
+.mk.sel .pill b,.mk.sel .pill i{color:var(--oninv)}
+.mk.sel .dot{background:var(--inv);box-shadow:0 0 0 1.5px light-dark(#fff,#141820),0 0 0 4px light-dark(rgba(17,24,39,.18),rgba(243,244,246,.22))}
+#map.mini .mk .pill{font-size:10px;padding:0 4px 1px;gap:3px}
 #map.mini .mk .pill i{font-size:10px}
 #map.mini .mk .dot{width:6px;height:6px}
+/* 좁은 화면의 전국 보기에서는 라벨이 겹치지 않게 이름만 */
+@media(max-width:759px){#map.mini .mk .pill{padding:1px 5px 1px}#map.mini .mk .pill i{display:none}}
 #map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92) saturate(.65)}
-/* 공항 탭·요약·카드 */
-.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none;-ms-overflow-style:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;border-radius:999px}
-.tabs button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
-.sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 14px;scroll-margin-top:10px}
-.sum h1{margin:0;font-size:clamp(26px,6vw,36px);line-height:1.1}
-.sum .big{font-size:clamp(26px,6vw,36px);font-weight:700;white-space:nowrap}
-.sum .t{color:var(--mute);font-size:14px;width:100%}
-.notice{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px;background:light-dark(#fff4d6,#3a2f10);border:1px solid light-dark(#f1d27a,#6b5518)}
-.notice.err{background:light-dark(#fde7e4,#3b1714);border-color:light-dark(#f2b3ab,#6e2a23)}
-.notice button{margin-top:8px}
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
-.lot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
-.lot h3{margin:0;font-size:17px;line-height:1.3}
-.lot .ap{color:var(--mute);font-size:14px}
-.num{grid-row:1/3;grid-column:2;text-align:right;font-weight:700;font-size:34px;line-height:1;white-space:nowrap}
-.num small{display:block;font-size:13px;font-weight:600;margin-top:4px}
-.meter{grid-column:1/-1;height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px}
-.meter i{display:block;height:100%}
-.row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:14px;color:var(--mute)}
-.row a{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
-.empty{color:var(--mute);padding:30px 0;text-align:center}
-@media(prefers-reduced-motion:no-preference){.meter i{transition:width .5s}}
+/* ─ 데스크톱: 좌 목록 · 우 꽉 찬 지도 ─ */
+@media(min-width:760px){
+  body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+  .main{display:grid;grid-template-columns:404px minmax(0,1fr);grid-template-areas:"panel map";flex:1 1 auto;min-height:0}
+  .panel{grid-area:panel;border-right:1px solid var(--line)}
+  .mapwrap{grid-area:map;height:auto;min-height:0;border-bottom:0}
+  .panel-body{overflow-y:auto;overscroll-behavior:contain}
+  .group-h{position:sticky;top:0;z-index:3}
+  .lot{padding:15px 16px}
+}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo"><img src="/icon-192.png" width="36" height="36" alt=""><span>공항주차</span></div>
-  <button id="refresh" type="button">새로고침</button>
+<header class="topbar">
+  <div class="brand"><img src="/icon-192.png" width="26" height="26" alt=""><span>공항주차</span></div>
+  <div class="top-act">
+    <span class="stamp" id="stamp">불러오는 중</span>
+    <button class="iconbtn" id="refresh" type="button" aria-label="새로고침" title="새로고침">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.6 12a7.4 7.4 0 0 1 12.5-5.35L19.4 9"/><path d="M19.4 4.6V9h-4.4"/>
+        <path d="M19.4 12a7.4 7.4 0 0 1-12.5 5.35L4.6 15"/><path d="M4.6 19.4V15H9"/>
+      </svg>
+    </button>
+  </div>
 </header>
-<main class="wrap">
-  <div class="mapbox"><div id="map" role="region" aria-label="전국 공항 주차 현황 지도"></div></div>
-  <div class="tabs" id="tabs" role="group" aria-label="공항 선택"></div>
-  <div class="sum" id="sum"></div>
-  <div id="notice"></div>
-  <div class="list" id="list"></div>
+<nav class="tabbar" aria-label="공항 선택"><div class="tabs" id="tabs" role="group" aria-label="공항 선택"></div></nav>
+<main class="main">
+  <div class="mapwrap"><div id="map" role="region" aria-label="전국 공항 주차 현황 지도"></div></div>
+  <section class="panel" aria-label="주차 현황">
+    <div class="summary" id="sum" aria-live="polite"></div>
+    <div class="panel-body">
+      <div id="notice"></div>
+      <div id="list"></div>
+    </div>
+  </section>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -121,19 +182,21 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
     '원주공항': { lat: 37.4381, lng: 127.9604, short: '원주', dx: 0, dy: 0 },
     '양양국제공항': { lat: 38.0613, lng: 128.6691, short: '양양', dx: 0, dy: 0 }
   };
+  const ORDER = Object.keys(META);
   const NAME = {};
-  Object.keys(META).forEach((k) => { NAME[k] = k; NAME[META[k].short] = k; });
+  ORDER.forEach((k) => { NAME[k] = k; NAME[META[k].short] = k; });
 
   function normAirport(a) {
     const s = String(a == null ? '' : a).trim();
     if (!s || s === '전체') return s;
     if (NAME[s]) return NAME[s];
-    const hit = Object.keys(META).find((k) => s.includes(k) || s.includes(META[k].short) || k.includes(s));
+    const hit = ORDER.find((k) => s.includes(k) || s.includes(META[k].short) || k.includes(s));
     return hit || s;
   }
   function shortName(a) {
     return (META[a] && META[a].short) || String(a).replace(/국제공항$/, '').replace(/공항$/, '');
   }
+  function ord(a) { const i = ORDER.indexOf(a); return i < 0 ? 99 : i; }
 
   // 예시 데이터(실제 값 아님) — 서버 없이 화면을 미리 볼 때만 사용
   const DEMO = [
@@ -145,6 +208,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = (n) => Number(n).toLocaleString('ko-KR');
   const store = {
     get(k, d) { try { const v = localStorage.getItem('ap_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('ap_' + k, JSON.stringify(v)); } catch (e) {} }
@@ -153,9 +217,11 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   const API = (params.get('api') || '').replace(/\/$/, '');
   const state = {
     airport: normAirport(store.get('airport', '청주국제공항')),
-    lots: [], sourceTime: '', updated: null,
+    lots: [], sourceTime: '', updated: null, busy: false,
     demo: params.has('demo') || location.protocol === 'file:'
   };
+
+  const PIN_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-3.6-3.2-6.4-6.4-6.4-9.6a6.4 6.4 0 0 1 12.8 0c0 3.2-2.8 6.4-6.4 9.6z"/><circle cx="12" cy="11.3" r="2.2"/></svg>';
 
   function status(l) {
     if (l.free == null || !l.total) return { t: '정보없음', c: 'var(--none)' };
@@ -188,11 +254,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
 
   /* ---------- 지도 ---------- */
   const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  let map = null, tiles = null, markers = {};
+  let map = null, tiles = null;
+  const markers = {};
 
   function markerIcon(a) {
     const s = apAgg(a), m = META[a];
-    const num = s.free == null ? '–' : esc(s.free.toLocaleString('ko-KR'));
+    const num = s.free == null ? '–' : esc(nf(s.free));
     const dx = m.dx || 0, dy = m.dy || 0;
     const lead = Math.round(Math.hypot(dx, dy) * 10) / 10;
     const rot = Math.round(Math.atan2(dx, -dy) * 1800 / Math.PI) / 10;
@@ -221,9 +288,13 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   }
   function fitAll(animate) {
     if (!map) return;
-    const b = L.latLngBounds(Object.keys(META).map((a) => [META[a].lat, META[a].lng]));
-    if (animate) map.flyToBounds(b, { padding: [26, 26], duration: 0.6 });
-    else map.fitBounds(b, { padding: [26, 26] });
+    const b = L.latLngBounds(ORDER.map((a) => [META[a].lat, META[a].lng]));
+    const el = $('map'), pw = el ? el.clientWidth : window.innerWidth;
+    // 마커 라벨이 지도 가장자리에서 잘리지 않도록 좁은 지도는 좌우 여백을 더 준다
+    const padX = window.innerWidth < 760 ? 34 : (pw < 560 ? 58 : 30);
+    const pad = [padX, 26];
+    if (animate) map.flyToBounds(b, { padding: pad, duration: 0.6 });
+    else map.fitBounds(b, { padding: pad });
   }
   function selectAirport(a, o) {
     o = o || {};
@@ -234,12 +305,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
       if (a === '전체') fitAll(true);
       else if (META[a]) map.flyTo([META[a].lat, META[a].lng], Math.max(10, map.getZoom()), { duration: 0.55 });
     }
-    if (o.scroll && window.matchMedia('(max-width:759px)').matches) {
-      setTimeout(() => {
-        const s = $('sum'); if (!s) return;
-        // 현황 영역이 화면 밖으로 밀렸을 때만 부드럽게 끌어올림
-        if (s.getBoundingClientRect().top > window.innerHeight - 120) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 80);
+    const narrow = !window.matchMedia('(min-width:760px)').matches;
+    if (narrow) {
+      const body = document.querySelector('.panel-body');
+      if (body) body.scrollTop = 0;
+      if (o.scroll) {
+        setTimeout(() => {
+          const s = $('sum'); if (!s) return;
+          // 현황 영역이 화면 밖으로 밀렸을 때만 부드럽게 끌어올림
+          if (s.getBoundingClientRect().top > window.innerHeight - 120) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+      }
     }
   }
   function initMap() {
@@ -247,7 +323,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
     if (typeof L === 'undefined') { el.innerHTML = '<p class="mapfail">지도를 불러오지 못했어요. 아래 공항 탭으로 확인해 주세요.</p>'; return; }
     map = L.map(el, { zoomControl: true, scrollWheelZoom: false, zoomSnap: 0.5, minZoom: 5, maxZoom: 13 });
     applyTiles();
-    Object.keys(META).forEach((a) => {
+    ORDER.forEach((a) => {
       const m = META[a];
       const mk = L.marker([m.lat, m.lng], { icon: markerIcon(a), title: a, riseOnHover: true, keyboard: false });
       mk.on('click', () => selectAirport(a, { scroll: true }));
@@ -269,48 +345,99 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
     map.addControl(new NationBtn());
     const zoomed = () => el.classList.toggle('mini', map.getZoom() < 8);
     map.on('zoomend', zoomed);
-    zoomed();
     if (window.matchMedia) {
       const mq = matchMedia('(prefers-color-scheme: dark)');
       if (mq.addEventListener) mq.addEventListener('change', applyTiles); else mq.addListener(applyTiles);
     }
     if (window.MutationObserver) new MutationObserver(applyTiles).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    fitAll(false);
+    // 모바일은 높이가 낮아 전국 마커가 겹치므로, 고른 공항이 있으면 그 공항부터 보여 준다
+    const narrow = window.innerWidth < 760;
+    if (narrow && state.airport !== '전체' && META[state.airport]) {
+      map.setView([META[state.airport].lat, META[state.airport].lng], 9);
+    } else {
+      fitAll(false);
+    }
+    zoomed();
     syncMap();
+    // 2단 레이아웃에서 지도 칸 크기가 바뀌면 다시 계산
+    let t = 0;
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (map) map.invalidateSize(); }, 140); });
+    setTimeout(() => { if (map) map.invalidateSize(); }, 60);
   }
 
   /* ---------- 화면 ---------- */
+  function tabFade() {
+    const el = $('tabs'), bar = el.parentElement;
+    bar.classList.toggle('more', el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    bar.classList.toggle('less', el.scrollLeft > 4);
+  }
+  function lotRow(l) {
+    const s = status(l);
+    const pct = l.free != null && l.total ? Math.round((1 - l.free / l.total) * 100) : null;
+    const q = 'https://map.kakao.com/?q=' + encodeURIComponent(l.airport + ' ' + l.name.replace(' (예시)', ''));
+    const sub = l.total
+      ? '전체 ' + nf(l.total) + '면' + (pct == null ? '' : ' · ' + s.t + ' ' + pct + '%')
+      : '총면수 정보 없음';
+    return '<li class="lot">' +
+      '<div class="lot-main">' +
+        '<div class="lot-name">' + esc(l.name) + '</div>' +
+        '<div class="lot-sub">' + esc(sub) + '</div>' +
+        '<div class="bar' + (pct == null ? ' off' : '') + '" aria-hidden="true"><i style="width:' + (pct == null ? 0 : pct) + '%;background:' + s.c + '"></i></div>' +
+      '</div>' +
+      '<div class="lot-val"><div class="num" style="color:' + s.c + '">' + (l.free == null ? '–' : esc(nf(l.free))) + '</div><div class="state" style="color:' + s.c + '">' + s.t + '</div></div>' +
+      '<a class="pin" href="' + esc(q) + '" target="_blank" rel="noopener" title="카카오맵에서 보기" aria-label="' + esc(l.airport + ' ' + l.name + ' 카카오맵에서 보기') + '">' + PIN_SVG + '</a>' +
+    '</li>';
+  }
+
   function render() {
-    const airports = Array.from(new Set(state.lots.map((l) => l.airport)));
+    const airports = Array.from(new Set(state.lots.map((l) => l.airport))).sort((a, b) => ord(a) - ord(b) || a.localeCompare(b));
     if (airports.length && state.airport !== '전체' && !airports.includes(state.airport)) {
       const near = airports.find((a) => a.includes(shortName(state.airport)) || shortName(state.airport).includes(shortName(a)));
       state.airport = near || airports[0]; store.set('airport', state.airport);
     }
     const tabs = ['전체'].concat(airports);
-    $('tabs').innerHTML = tabs.map((a) => {
+    const tabsEl = $('tabs');
+    tabsEl.innerHTML = tabs.map((a) => {
       const label = a === '전체' ? '전체' : shortName(a);
       return '<button type="button" data-a="' + esc(a) + '" aria-pressed="' + (a === state.airport) + '" title="' + esc(a) + '">' + esc(label) + '</button>';
     }).join('');
+    const cur = tabsEl.querySelector('[aria-pressed="true"]');
+    if (cur && (cur.offsetLeft < tabsEl.scrollLeft || cur.offsetLeft + cur.offsetWidth > tabsEl.scrollLeft + tabsEl.clientWidth - 8)) {
+      tabsEl.scrollTo({ left: Math.max(0, cur.offsetLeft - 24), behavior: 'smooth' });
+    }
+    tabFade();
 
     const rows = state.lots.filter((l) => state.airport === '전체' || l.airport === state.airport);
     const free = rows.reduce((s, l) => s + (l.free || 0), 0);
-    const time = state.sourceTime ? fmtSource(state.sourceTime) : (state.updated ? new Date(state.updated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '-');
-    $('sum').innerHTML = rows.length
-      ? '<h1>' + esc(state.airport === '전체' ? '전국 공항' : state.airport) + '</h1><span class="big">빈자리 ' + free.toLocaleString() + '면</span><span class="t">주차장 ' + rows.length + '곳 · ' + esc(time) + ' 기준 · 1분마다 자동 갱신</span>'
-      : '';
+    const time = state.sourceTime ? fmtSource(state.sourceTime) : (state.updated ? new Date(state.updated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '');
+    $('stamp').textContent = time ? time + ' 기준' : '—';
+    document.title = state.airport === '전체' ? '공항주차' : '공항주차 · ' + shortName(state.airport);
 
-    $('list').innerHTML = rows.length ? rows.map((l) => {
-      const s = status(l);
-      const pct = l.free != null && l.total ? Math.max(0, Math.min(100, (1 - l.free / l.total) * 100)) : 0;
-      const q = 'https://map.kakao.com/?q=' + encodeURIComponent(l.airport + ' ' + l.name.replace(' (예시)', ''));
-      return '<article class="lot">' +
-        '<h3>' + esc(l.name) + '</h3>' +
-        '<div class="num" style="color:' + s.c + '">' + (l.free == null ? '–' : esc(l.free.toLocaleString())) + '<small>' + s.t + '</small></div>' +
-        '<div class="ap">' + esc(l.airport) + (l.total ? ' · 전체 ' + esc(l.total.toLocaleString()) + '면' : '') + '</div>' +
-        '<div class="meter" aria-hidden="true"><i style="width:' + pct + '%;background:' + s.c + '"></i></div>' +
-        '<div class="row"><span>' + (l.total ? '이용률 ' + Math.round(pct) + '%' : '총면수 정보 없음') + '</span><a href="' + esc(q) + '" target="_blank" rel="noopener">지도</a></div>' +
-        '</article>';
-    }).join('') : (state.lots.length ? '<p class="empty">이 공항의 주차장 정보가 없어요.</p>' : '');
+    const sumEl = $('sum');
+    if (rows.length) {
+      const agg = state.airport === '전체' ? status({ free: free, total: rows.reduce((s, l) => s + (l.total || 0), 0) }) : apAgg(state.airport);
+      sumEl.innerHTML =
+        '<div class="sum-top"><h1>' + esc(state.airport === '전체' ? '전국 공항' : state.airport) + '</h1>' +
+        '<span class="sum-free" style="color:' + agg.c + '">잔여 ' + nf(free) + '면</span></div>' +
+        '<p class="sum-meta">주차장 ' + rows.length + '곳 · ' + (time ? esc(time) + ' 기준 · ' : '') + '1분마다 자동 갱신</p>';
+    } else {
+      sumEl.innerHTML = '';
+    }
+
+    if (!rows.length) {
+      $('list').innerHTML = state.lots.length ? '<p class="empty">이 공항의 주차장 정보가 없어요.</p>' : '';
+    } else if (state.airport === '전체') {
+      const groups = {};
+      rows.forEach((l) => { (groups[l.airport] = groups[l.airport] || []).push(l); });
+      $('list').innerHTML = Object.keys(groups).sort((a, b) => ord(a) - ord(b)).map((a) => {
+        const g = groups[a];
+        const agg = apAgg(a);
+        const left = agg.free == null ? '정보없음' : '잔여 ' + nf(agg.free) + '면';
+        return '<section class="group"><h2 class="group-h">' + esc(a) + '<span>' + esc(left) + '</span></h2><ul class="lots">' + g.map(lotRow).join('') + '</ul></section>';
+      }).join('');
+    } else {
+      $('list').innerHTML = '<ul class="lots">' + rows.map(lotRow).join('') + '</ul>';
+    }
 
     syncMap();
   }
@@ -321,12 +448,15 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
   }
 
   async function load() {
-    if (state.demo) {
-      setLots(DEMO); state.sourceTime = ''; state.updated = Date.now();
-      notice('지금은 <b>예시 데이터</b>로 화면만 보여주고 있어요. 실제 주차 현황이 아닙니다.');
-      render(); return;
-    }
+    if (state.busy) return;
+    state.busy = true;
+    $('refresh').classList.add('loading');
     try {
+      if (state.demo) {
+        setLots(DEMO); state.sourceTime = ''; state.updated = Date.now();
+        notice('지금은 <b>예시 데이터</b>로 화면만 보여주고 있어요. 실제 주차 현황이 아닙니다.');
+        render(); return;
+      }
       const res = await fetch(API + '/api/airports', { cache: 'no-store' });
       const text = await res.text();
       let j;
@@ -340,7 +470,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
       render();
     } catch (e) {
       if (state.lots.length) { notice('최신 정보 갱신에 실패해 이전 정보를 보여주고 있어요: ' + esc(e.message)); render(); }
-      else notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" id="goDemo">예시 데이터로 화면 보기</button>', true);
+      else notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" class="linkbtn" id="goDemo">예시 데이터로 화면 보기</button>', true);
+    } finally {
+      state.busy = false;
+      $('refresh').classList.remove('loading');
     }
   }
 
@@ -348,6 +481,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffb400;outline-offset:2p
     const b = e.target.closest('[data-a]'); if (!b) return;
     selectAirport(b.dataset.a);
   });
+  $('tabs').addEventListener('scroll', tabFade, { passive: true });
+  window.addEventListener('resize', tabFade);
   $('refresh').addEventListener('click', load);
   $('notice').addEventListener('click', (e) => { if (e.target.id === 'goDemo') { state.demo = true; load(); } });
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);

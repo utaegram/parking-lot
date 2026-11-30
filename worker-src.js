@@ -21,8 +21,8 @@ const MANIFEST = JSON.stringify({
   start_url: '/',
   scope: '/',
   display: 'standalone',
-  background_color: '#f4f6fa',
-  theme_color: '#1f4fb8',
+  background_color: '#ffffff',
+  theme_color: '#ffffff',
   icons: [
     { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -31,7 +31,7 @@ const MANIFEST = JSON.stringify({
 });
 
 // 서비스 워커: /api/ 는 캐시하지 않고 네트워크 직통, 정적 리소스는 network-first(네트워크 실패 시 캐시)
-const SW = `const CACHE = 'airport-parking-v1';
+const SW = `const CACHE = 'airport-parking-v2';
 const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(
