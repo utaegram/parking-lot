@@ -126,6 +126,8 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
 #map.mini .mk .dot{width:6px;height:6px}
 /* 좁은 화면의 전국 보기에서는 라벨이 겹치지 않게 이름만 */
 @media(max-width:759px){#map.mini .mk .pill{padding:1px 5px 1px}#map.mini .mk .pill i{display:none}}
+/* 모바일은 목록을 내려도 갱신 시각·새로고침이 화면에 남게 */
+@media(max-width:759px){.topbar{position:sticky;top:0;z-index:20}}
 #map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92) saturate(.65)}
 /* ─ 데스크톱: 좌 목록 · 우 꽉 찬 지도 ─ */
 @media(min-width:760px){
