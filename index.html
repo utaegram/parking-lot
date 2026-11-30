@@ -217,7 +217,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
   const API = (params.get('api') || '').replace(/\/$/, '');
   const state = {
     airport: normAirport(store.get('airport', '청주국제공항')),
-    lots: [], sourceTime: '', updated: null, busy: false,
+    lots: [], sourceTime: '', updated: null, busy: false, failed: false,
     demo: params.has('demo') || location.protocol === 'file:'
   };
 
@@ -395,7 +395,8 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
       const near = airports.find((a) => a.includes(shortName(state.airport)) || shortName(state.airport).includes(shortName(a)));
       state.airport = near || airports[0]; store.set('airport', state.airport);
     }
-    const tabs = ['전체'].concat(airports);
+    // 아직 자료가 없을 때도 탭 줄이 비지 않게 13개 공항을 그대로 보여 준다
+    const tabs = ['전체'].concat(airports.length ? airports : ORDER);
     const tabsEl = $('tabs');
     tabsEl.innerHTML = tabs.map((a) => {
       const label = a === '전체' ? '전체' : shortName(a);
@@ -421,7 +422,8 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
         '<span class="sum-free" style="color:' + agg.c + '">잔여 ' + nf(free) + '면</span></div>' +
         '<p class="sum-meta">주차장 ' + rows.length + '곳 · ' + (time ? esc(time) + ' 기준 · ' : '') + '1분마다 자동 갱신</p>';
     } else {
-      sumEl.innerHTML = '';
+      sumEl.innerHTML = '<div class="sum-top"><h1>' + esc(state.airport === '전체' ? '전국 공항' : state.airport) + '</h1></div>' +
+        '<p class="sum-meta">' + (state.failed ? '정보를 불러오지 못했어요' : '주차 현황을 불러오는 중…') + '</p>';
     }
 
     if (!rows.length) {
@@ -453,7 +455,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
     $('refresh').classList.add('loading');
     try {
       if (state.demo) {
-        setLots(DEMO); state.sourceTime = ''; state.updated = Date.now();
+        setLots(DEMO); state.sourceTime = ''; state.updated = Date.now(); state.failed = false;
         notice('지금은 <b>예시 데이터</b>로 화면만 보여주고 있어요. 실제 주차 현황이 아닙니다.');
         render(); return;
       }
@@ -467,10 +469,11 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
       if (!res.ok || j.error) throw new Error(j.error || ('HTTP ' + res.status));
       setLots(j.lots); state.sourceTime = j.sourceTime || ''; state.updated = j.updated || Date.now();
       notice(state.lots.length ? '' : '공항공사에서 받은 주차장 정보가 없어요.');
+      state.failed = false;
       render();
     } catch (e) {
       if (state.lots.length) { notice('최신 정보 갱신에 실패해 이전 정보를 보여주고 있어요: ' + esc(e.message)); render(); }
-      else notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" class="linkbtn" id="goDemo">예시 데이터로 화면 보기</button>', true);
+      else { state.failed = true; notice('주차 정보를 불러오지 못했어요: ' + esc(e.message) + '<br><button type="button" class="linkbtn" id="goDemo">예시 데이터로 화면 보기</button>', true); render(); }
     } finally {
       state.busy = false;
       $('refresh').classList.remove('loading');
@@ -489,6 +492,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:-2
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 
   initMap();
+  render();
   load();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
